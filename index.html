@@ -8,10 +8,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Výkoňák">
     <title>Výkoňák</title>
-    <link rel="manifest" href="manifest.webmanifest?v=938">
+    <link rel="manifest" href="manifest.webmanifest?v=939">
     <link rel="icon" href="icon-192.png">
     <link rel="apple-touch-icon" href="icon-192.png">
-    <link rel="stylesheet" href="styles.css?v=938">
+    <link rel="stylesheet" href="styles.css?v=939">
   </head>
   <body>
     <div class="app-shell">
@@ -23,7 +23,7 @@
           <button class="topbar-clear-button" id="resetApp" type="button">Vymazat údaje</button>
         </div>
         <div class="topbar-actions">
-          <span class="app-version">v9.38</span>
+          <span class="app-version">v9.39</span>
           <div class="company-mark" aria-label="SOLEA výrobní družstvo">
             <strong>SOLEA</strong>
             <span>výrobní družstvo</span>
@@ -578,7 +578,7 @@
           <p><strong>Celé</strong> znamená celé bedny. <strong>Doplněno</strong> je začátek směny, kdy se dodělává rozpracovaná bedna. <strong>Rozprac.</strong> je konec směny, kdy něco zůstalo v bedně.</p>
 
           <h3>Nastavení, výsledek a uložení</h3>
-          <p><strong>Max. řádků bez zbytků</strong> omezuje, kolik různých výrobků má dostat člověk bez označení Beru zbytky. Menší počet znamená méně vypisování.</p>
+          <p><strong>Rozdělení výroby</strong> pro nejvýše čtyři lidi a tři druhy hledá při dodržení cílů a nastaveného minima jediný druh pro co nejvíce lidí a potom co nejméně řádků. Běžný člověk může mít nejvýše dva druhy, člověk s označením Beru zbytky tři. Pokud takové rozdělení neexistuje, použije se původní postup.</p>
           <p><strong>Nejmenší rozumný zápis</strong> určuje, jak krátkému pracovnímu úseku se má výpočet pokud možno vyhnout. Výchozí hodnota je půl hodiny.</p>
           <p>Když se první rozdělení nehodí, stiskni <strong>Spočítat</strong> znovu. Součet kusů musí v každé variantě zůstat stejný.</p>
           <p><strong>Uložit</strong> uloží aktuální výpočet do tohoto mobilu a prohlížeče. <strong>Načíst</strong> otevře starší uložené výpočty z tohoto zařízení.</p>
@@ -600,6 +600,8 @@
       </section>
     </div>
 
-    <script src="app.js?v=938" defer></script>
+    <script src="allocation-engine.js?v=939" defer></script>
+    <script src="app.js?v=939" defer></script>
   </body>
 </html>
+

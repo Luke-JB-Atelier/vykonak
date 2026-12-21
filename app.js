@@ -471,7 +471,7 @@
     });
     window.addEventListener("load", () => {
       navigator.serviceWorker
-        .register("sw.js?v=938", { updateViaCache: "none" })
+        .register("sw.js?v=939", { updateViaCache: "none" })
         .then((registration) => registration.update())
         .catch(() => {});
       updateInstallButtons();
@@ -775,7 +775,7 @@
     }
     try {
       if (!counterDetectorWorker) {
-        const worker = new Worker("counter-worker.js?v=938");
+        const worker = new Worker("counter-worker.js?v=939");
         counterDetectorWorker = worker;
         worker.onmessage = ({data}) => {
           if (counterDetectorWorker !== worker) return;
@@ -2098,6 +2098,28 @@
     applyAlternativeVariant(assignments, variantIndex);
     cleanupAssignmentLines(assignments);
 
+    // Preserve all personal targets and product totals while preferring more
+    // people with one product. If practical limits cannot be met, keep the
+    // existing allocation and its warnings rather than changing the targets.
+    const optimizedLines = window.VykonakAllocation?.allocate({
+      people: assignments.map((assignment) => ({
+        target: assignment.target,
+        minimum: minPiecesFor(assignment.person),
+        keeper: assignment.person.keeper,
+        fixedProduct: hasFixedProductLock(assignment) ? assignment.person.fixedProduct : ""
+      })),
+      products: products.map((product) => ({
+        name: product.name,
+        pieces: product.pieces - (completion && product.id === completion.productId ? completion.pieces : 0)
+      }))
+    }, variantIndex);
+    if (optimizedLines) {
+      assignments.forEach((assignment, index) => {
+        assignment.lines = optimizedLines[index];
+        assignment.assigned = assignment.lines.reduce((total, line) => total + line.pieces, 0);
+      });
+    }
+
     if (completion) {
       const receiver = assignments.find((assignment) => assignment.person.id === completion.receiverId);
       addLine(receiver, { name: completion.product.name, remaining: completion.pieces }, completion.pieces);
@@ -3148,3 +3170,4 @@
     return Math.random().toString(36).slice(2, 10);
   }
 })();
+

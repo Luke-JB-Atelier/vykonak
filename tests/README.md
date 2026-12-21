@@ -1,5 +1,23 @@
 # Ověření počítadla
 
+## Rozdělení výroby od verze 9.39
+
+`node --test tests/allocation-engine.test.cjs` ověřuje přesné cíle a součty,
+jediný druh pro co nejvíce lidí, pevný výrobek, různé hodiny, pružné cíle,
+dokončení bedny a zachování původního postupu u nepřípustných zadání.
+Nezávislý úplný výčet malých celočíselných úloh kontroluje optimalitu.
+
+Přesné hledání platí pro nejvýše čtyři lidi a tři jednoznačně pojmenované druhy.
+Dodržuje nastavené minimum, nejvýš dva druhy u běžného člověka a tři u „Beru
+zbytky“. Nejprve maximalizuje počet lidí s jediným druhem, pak minimalizuje
+počet řádků. Další varianty mají stejnou kvalitu; pokud je optimum jediné,
+mohou se opakovat. Pokud prakticky přípustné řešení neexistuje, zůstává
+původní postup včetně upozornění. Původní uložené výsledky se nepřepisují.
+
+Uložený auditní korpus lze přehrát příkazem
+`node tests/allocation-corpus.cjs /cesta/vsechny_pripady.jsonl`.
+Korpus pochází z předchozí nezávislé simulace a není součástí repozitáře.
+
 Přejezd: `node --test tests/counter-sweep.test.cjs`. Test ověřuje
 potvrzení pozice z více pohledů, dočasně chybějící detekci, opakovanou značku,
 simulovaný přepal, stín u spodku i v jeho dutině a zachování počtu při výpadku
@@ -57,3 +75,4 @@ Soukromé podklady nejsou součástí repozitáře a neposílají se na žádnou
 Zatím nelze slíbit odmítnutí každého odlesku nebo cizího bílého předmětu.
 Pro další zvyšování spolehlivosti je vhodné otestovat model naučený rozpoznávat
 konkrétní plastová těla. Pouhé navyšování frekvence ani sytosti to nenahradí.
+
