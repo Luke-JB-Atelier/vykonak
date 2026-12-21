@@ -8,8 +8,9 @@ function createApplication(state) {
   const functions = source.match(/^  function \w+\([^\n]*\) \{[\s\S]*?^  }/gm).join('\n');
   const factory = new Function('state', 'window', `
     const CALC_VARIANT_COUNT = 3, PREFERRED_PRODUCT_ROWS = 2;
+    let lastCalculationSignature = '', calculationVariant = 0;
     ${functions}
-    return {calculatePlan, allocateLineHours, completionInputSignature};
+    return {calculatePlan, calculateNextPlan, getCalculationSignature, hasCurrentCalculation, getVariantLabel, allocateLineHours, completionInputSignature};
   `);
   return factory(state, {VykonakAllocation: allocator});
 }

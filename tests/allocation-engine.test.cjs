@@ -94,6 +94,50 @@ test('handles a zero-target person and several keepers', () => {
   assert.equal(quality(lines).singlePeople,1);
 });
 
+test('screenshot offers Jana with C 290 and all feasible single-product people in the first three choices', () => {
+  for (let keeper=-1;keeper<3;keeper++) {
+    const state=makeState([300,290,300],[273,336,281],{keeper,minimum:.25});
+    const engine=createApplication(state),first=engine.calculatePlan(0);
+    assert(first.variantCount>3);
+    const plans=Array.from({length:first.variantCount},(_,i)=>engine.calculatePlan(i));
+    const signatures=new Set(plans.map(p=>JSON.stringify(p.assignments.map(a=>a.lines))));
+    assert.equal(signatures.size,first.variantCount);
+    const singlePeople=new Set();
+    for (const plan of plans) {
+      verify(state,plan);
+      assert.deepEqual(quality(plan.assignments.map(a=>a.lines)),{singlePeople:1,rows:5});
+      assert.equal(plan.variantCount,first.variantCount);
+    }
+    for (const plan of plans.slice(0,3)) plan.assignments.forEach((a,i)=>{if(a.lines.length===1)singlePeople.add(i);});
+    assert.deepEqual([...singlePeople].sort(),[0,1,2]);
+    assert(plans.some(p=>p.assignments[1].lines.length===1&&p.assignments[1].lines[0].product==='C'&&p.assignments[1].lines[0].pieces===290));
+    assert(plans.some(p=>{
+      const amounts=p.assignments.map(a=>Object.fromEntries(a.lines.map(l=>[l.product,l.pieces])));
+      return amounts[0].R===273&&amounts[0].L===27&&amounts[1].C===290&&amounts[2].L===254&&amounts[2].C===46;
+    }), 'the original 9.38 screenshot allocation must still be offered');
+  }
+});
+
+test('calculate button visits every actual variant before wrapping and saved variants above three remain valid', () => {
+  const state=makeState([300,290,300],[273,336,281],{keeper:0,minimum:.25});
+  const engine=createApplication(state),first=engine.calculateNextPlan();
+  assert.equal(first.variant,1);
+  assert(first.variantCount>3);
+  for(let i=1;i<first.variantCount;i++)assert.equal(engine.calculateNextPlan().variant,i+1);
+  assert.equal(engine.calculateNextPlan().variant,1);
+  const saved=engine.calculatePlan(3);
+  saved.assignments.forEach(a=>{a.lineHours=engine.allocateLineHours(a);});
+  state.calculation={version:1,signature:engine.getCalculationSignature(),plan:saved};
+  assert(engine.hasCurrentCalculation());
+  assert.equal(engine.getVariantLabel(4,first.variantCount),`Varianta 4 / ${first.variantCount}`);
+  saved.variantCount=0;
+  assert.equal(engine.hasCurrentCalculation(),false);
+  delete saved.variantCount;saved.variant=3;
+  assert(engine.hasCurrentCalculation());
+  state.products[0].pieces++;
+  assert.equal(engine.calculateNextPlan().variant,1);
+});
+
 test('exact optimizer agrees with independent enumeration of small integer allocations', () => {
   let seed = 939;
   const random = () => {seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -120,7 +164,7 @@ test('exact optimizer agrees with independent enumeration of small integer alloc
 test('release loads optimizer before app and includes it in the offline cache', () => {
   const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
   const sw=fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8');
-  assert(html.indexOf('allocation-engine.js?v=939')<html.indexOf('app.js?v=939'));
-  assert(html.includes('v9.39'));
-  assert(sw.includes('./allocation-engine.js?v=939'));
+  assert(html.indexOf('allocation-engine.js?v=940')<html.indexOf('app.js?v=940'));
+  assert(html.includes('v9.40'));
+  assert(sw.includes('./allocation-engine.js?v=940'));
 });

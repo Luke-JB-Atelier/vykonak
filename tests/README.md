@@ -14,6 +14,16 @@ počet řádků. Další varianty mají stejnou kvalitu; pokud je optimum jedin�
 mohou se opakovat. Pokud prakticky přípustné řešení neexistuje, zůstává
 původní postup včetně upozornění. Původní uložené výsledky se nepřepisují.
 
+Od verze 9.40 se nabídka neomezuje na první tři výsledky. Obsahuje všechna
+různá optimální přidělení druhů nalezená přesným hledáním, po jednom
+celočíselném rozpisu pro každou kombinaci obsazených řádků. Nejde o výčet
+všech možných přesunů jednotlivých kusů uvnitř stejné kombinace.
+První volby střídají lidi, kteří mohou mít jediný druh. Označení
+„Varianta X / N“ ukazuje skutečný počet možností; po poslední se vrací první.
+Pro původní příklad se samostatně ověřuje i Jana s C 290 ks.
+Přepínač `--all-variants` u přehrání korpusu ověří všechny nabízené varianty
+a jejich jedinečnost. `--every=100` vybere každé sté zadání pro kratší kontrolu.
+
 Uložený auditní korpus lze přehrát příkazem
 `node tests/allocation-corpus.cjs /cesta/vsechny_pripady.jsonl`.
 Korpus pochází z předchozí nezávislé simulace a není součástí repozitáře.

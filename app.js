@@ -471,7 +471,7 @@
     });
     window.addEventListener("load", () => {
       navigator.serviceWorker
-        .register("sw.js?v=939", { updateViaCache: "none" })
+        .register("sw.js?v=940", { updateViaCache: "none" })
         .then((registration) => registration.update())
         .catch(() => {});
       updateInstallButtons();
@@ -775,7 +775,7 @@
     }
     try {
       if (!counterDetectorWorker) {
-        const worker = new Worker("counter-worker.js?v=939");
+        const worker = new Worker("counter-worker.js?v=940");
         counterDetectorWorker = worker;
         worker.onmessage = ({data}) => {
           if (counterDetectorWorker !== worker) return;
@@ -1965,12 +1965,14 @@
   function calculateNextPlan() {
     const signature = getCalculationSignature();
     if (signature === lastCalculationSignature) {
-      calculationVariant = (calculationVariant + 1) % CALC_VARIANT_COUNT;
+      calculationVariant += 1;
     } else {
       lastCalculationSignature = signature;
       calculationVariant = 0;
     }
-    return calculatePlan(calculationVariant);
+    const plan = calculatePlan(calculationVariant);
+    calculationVariant = plan.variant - 1;
+    return plan;
   }
 
   function getCalculationSignature() {
@@ -2005,7 +2007,10 @@
     const saved = state.calculation;
     if (!saved || saved.version !== 1 || saved.signature !== getCalculationSignature()) return false;
     const plan = saved.plan;
-    if (!plan || !Number.isInteger(plan.variant) || plan.variant < 1 || plan.variant > CALC_VARIANT_COUNT) return false;
+    if (!plan) return false;
+    const variantCount = plan.variantCount === undefined ? CALC_VARIANT_COUNT : plan.variantCount;
+    if (!Number.isSafeInteger(variantCount) || variantCount < 1 || variantCount > 2401) return false;
+    if (!Number.isInteger(plan.variant) || plan.variant < 1 || plan.variant > variantCount) return false;
     if (!Array.isArray(plan.warnings) || !plan.warnings.every((warning) => typeof warning === "string")) return false;
     if (!Array.isArray(plan.assignments)) return false;
     return plan.assignments.every((assignment) => {
@@ -2040,7 +2045,10 @@
   }
 
   function calculatePlan(variant = 0) {
-    const variantIndex = Math.abs(Math.round(variant)) % CALC_VARIANT_COUNT;
+    const requestedVariant = Number.isFinite(variant) ? Math.abs(Math.round(variant)) : 0;
+    const variantIndex = requestedVariant % CALC_VARIANT_COUNT;
+    let displayedVariant = variantIndex;
+    let variantCount = CALC_VARIANT_COUNT;
     const people = cleanPeople();
     const products = cleanProducts();
     const totalPieces = sum(products, "pieces");
@@ -2101,7 +2109,7 @@
     // Preserve all personal targets and product totals while preferring more
     // people with one product. If practical limits cannot be met, keep the
     // existing allocation and its warnings rather than changing the targets.
-    const optimizedLines = window.VykonakAllocation?.allocate({
+    const allocationInput = {
       people: assignments.map((assignment) => ({
         target: assignment.target,
         minimum: minPiecesFor(assignment.person),
@@ -2112,8 +2120,14 @@
         name: product.name,
         pieces: product.pieces - (completion && product.id === completion.productId ? completion.pieces : 0)
       }))
-    }, variantIndex);
+    };
+    const exactVariantCount = window.VykonakAllocation?.getVariantCount?.(allocationInput) || 0;
+    const optimizedLines = exactVariantCount
+      ? window.VykonakAllocation.allocate(allocationInput, requestedVariant)
+      : null;
     if (optimizedLines) {
+      variantCount = exactVariantCount;
+      displayedVariant = requestedVariant % variantCount;
       assignments.forEach((assignment, index) => {
         assignment.lines = optimizedLines[index];
         assignment.assigned = assignment.lines.reduce((total, line) => total + line.pieces, 0);
@@ -2150,7 +2164,7 @@
       }
     });
 
-    return { people, products, totalPieces, totalCapacity, warnings, assignments, variant: variantIndex + 1 };
+    return { people, products, totalPieces, totalCapacity, warnings, assignments, variant: displayedVariant + 1, variantCount };
   }
 
   function saveDailyRecord() {
@@ -2166,7 +2180,7 @@
       id: uid(),
       savedAt: now.toISOString(),
       title: formatRecordTitle(now),
-      summary: `${totalPieces} ks | ${people.length} členů party | ${plan.assignments.length ? getVariantLabel(plan.variant) : "bez výsledku"}`,
+      summary: `${totalPieces} ks | ${people.length} členů party | ${plan.assignments.length ? getVariantLabel(plan.variant, plan.variantCount) : "bez výsledku"}`,
       state: cloneCurrentState()
     });
     try {
@@ -2949,7 +2963,7 @@
     els.results.className = "result-list";
     const variantNote = document.createElement("div");
     variantNote.className = "variant-note";
-    variantNote.textContent = getVariantLabel(plan.variant || 1);
+    variantNote.textContent = getVariantLabel(plan.variant || 1, plan.variantCount);
     els.results.replaceChildren(variantNote, ...plan.assignments.map((assignment) => {
       const card = document.createElement("article");
       card.className = "person-result";
@@ -2996,8 +3010,8 @@
     }));
   }
 
-  function getVariantLabel(variant) {
-    return `Varianta ${variant}`;
+  function getVariantLabel(variant, count) {
+    return count ? `Varianta ${variant} / ${count}` : `Varianta ${variant}`;
   }
 
   function renderWarnings(warnings) {

@@ -164,12 +164,50 @@
       seen.add(signature);
       quality = { singlePeople: pattern.singlePeople, rows: pattern.rows };
       candidates.push(matrix);
-      if (candidates.length === 3) break;
     }
-    return candidates;
+    return orderDiverseCandidates(candidates);
   }
 
-  function allocate(input, variant = 0) {
+  function orderDiverseCandidates(candidates) {
+    const remaining = candidates.slice();
+    const ordered = [];
+    const seenSinglePeople = new Set();
+    const seenSingleProducts = new Set();
+    const seenAssignments = new Set();
+    function features(matrix) {
+      const singlePeople = [];
+      const singleProducts = [];
+      const assignments = [];
+      matrix.forEach((row, person) => {
+        const occupied = row.flatMap((pieces, product) => pieces > 0 ? [product] : []);
+        if (occupied.length === 1) {
+          singlePeople.push(person);
+          singleProducts.push(`${person}:${occupied[0]}`);
+        }
+        occupied.forEach((product) => assignments.push(`${person}:${product}`));
+      });
+      return { singlePeople, singleProducts, assignments };
+    }
+    const options = remaining.map((matrix) => ({ matrix, ...features(matrix) }));
+    while (options.length) {
+      let best = 0;
+      let bestScore = -1;
+      options.forEach((option, index) => {
+        const score = option.singlePeople.filter((person) => !seenSinglePeople.has(person)).length * 1000
+          + option.singleProducts.filter((product) => !seenSingleProducts.has(product)).length * 100
+          + option.assignments.filter((assignment) => !seenAssignments.has(assignment)).length;
+        if (score > bestScore) { best = index; bestScore = score; }
+      });
+      const selected = options.splice(best, 1)[0];
+      ordered.push(selected.matrix);
+      selected.singlePeople.forEach((value) => seenSinglePeople.add(value));
+      selected.singleProducts.forEach((value) => seenSingleProducts.add(value));
+      selected.assignments.forEach((value) => seenAssignments.add(value));
+    }
+    return ordered;
+  }
+
+  function getCandidates(input) {
     const prepared = prepare(input);
     if (!prepared) return null;
     const key = JSON.stringify(prepared);
@@ -179,7 +217,17 @@
       if (cache.size >= MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value);
       cache.set(key, candidates);
     }
-    if (!candidates.length) return null;
+    return { prepared, candidates };
+  }
+
+  function getVariantCount(input) {
+    return getCandidates(input)?.candidates.length || 0;
+  }
+
+  function allocate(input, variant = 0) {
+    const result = getCandidates(input);
+    if (!result || !result.candidates.length) return null;
+    const { prepared, candidates } = result;
     const requested = Number.isFinite(variant) ? Math.abs(Math.round(variant)) : 0;
     const matrix = candidates[requested % candidates.length];
     return matrix.map((row) => row.flatMap((pieces, index) => pieces > 0
@@ -187,5 +235,5 @@
       : []));
   }
 
-  return { allocate };
+  return { allocate, getVariantCount };
 });
