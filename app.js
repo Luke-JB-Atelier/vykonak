@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
   const STORAGE_KEY = "vykonak-kalkulator-v2";
   const RECORDS_KEY = "vykonak-denni-zaznamy-v1";
   const CALC_VIBRATION_KEY = "vykonak-calculator-vibration";
@@ -201,6 +201,7 @@
   let counterNextFrameAt = 0;
   let counterSweepActive = false;
   let counterBaseCount = 0;
+  let counterCountUncertain = false;
   let counterManualCorrection = 0;
   let counterCameraGeneration = 0;
   let counterCameraId = "";
@@ -462,22 +463,6 @@
     render();
   });
 
-  if ("serviceWorker" in navigator) {
-    let reloadingForUpdate = false;
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (reloadingForUpdate) return;
-      reloadingForUpdate = true;
-      window.location.reload();
-    });
-    window.addEventListener("load", () => {
-      navigator.serviceWorker
-        .register("sw.js?v=940", { updateViaCache: "none" })
-        .then((registration) => registration.update())
-        .catch(() => {});
-      updateInstallButtons();
-    });
-  }
-
   updateInstallButtons();
   loadCounterSettings();
 
@@ -501,6 +486,7 @@
     const generation = counterCameraGeneration;
     const cameraId = counterCameraId;
     counterBaseCount = 0;
+    counterCountUncertain = false;
     counterManualCorrection = 0;
     updateCounterCount();
     setCounterEmpty("Spouštím fotoaparát…", "Povol přístup ke kameře.");
@@ -634,6 +620,8 @@
   }
 
   function stopCounterCamera() {
+    window.dispatchEvent(new Event("counter-camera-reset"));
+    drawCounterOverlay();
     counterCameraGeneration++;
     closeCounterCameraName();
     resetCounterWorker();
@@ -670,17 +658,20 @@
     resetCounterWorker();
     counterSweepActive = true;
     counterBaseCount = counterManualCorrection = 0;
+    counterCountUncertain = false;
     drawCounterOverlay();
     els.counterLiveBadge.textContent = "Počítám";
-    els.counterSweepHint.textContent = "Pomalu přejeď kamerou přes spodky otočené dutinou nahoru.";
+    els.counterSweepHint.textContent = window.CounterInstanceSettings?.get().method === "instances" ? "Drž celou skupinu v záběru. Počítám podle uloženého vzoru." : "Pomalu přejeď kamerou přes spodky otočené dutinou nahoru.";
     updateCounterCount();
   }
 
   function updateCounterCount() {
     const count = Math.max(0, counterBaseCount + counterManualCorrection);
-    if (els.counterCount.textContent === String(count)) return;
-    els.counterCount.textContent = String(count);
-    els.counterCorrectedCount.textContent = `${count} ks`;
+    window.CounterClusterSettings?.updateCount({count, uncertain:counterCountUncertain});
+    const display = `${counterCountUncertain ? "≈" : ""}${count}`;
+    if (els.counterCount.textContent === display) return;
+    els.counterCount.textContent = display;
+    els.counterCorrectedCount.textContent = `${display} ks`;
   }
 
   function loadCounterSettings() {
@@ -736,7 +727,8 @@
     const { videoWidth: sourceWidth, videoHeight: sourceHeight } = source;
     if (!sourceWidth || !sourceHeight) return;
 
-    const outputLimit = COUNTER_CAMERA_PRESETS[els.counterResolution.value].analysis;
+    const selectedLimit = COUNTER_CAMERA_PRESETS[els.counterResolution.value].analysis;
+    const outputLimit = window.CounterInstanceSettings?.get().method === "instances" && els.counterResolution.value !== "detail" ? Math.min(800, selectedLimit) : selectedLimit;
     const outputScale = Math.min(1, outputLimit / Math.max(sourceWidth, sourceHeight));
     const outputWidth = Math.max(1, Math.round(sourceWidth * outputScale));
     const outputHeight = Math.max(1, Math.round(sourceHeight * outputScale));
@@ -774,14 +766,17 @@
       els.counterSweepHint.textContent = "Výpočet se zastavil. Zkus znovu klepnout na Spočítat spodky.";
     }
     try {
+      let focus = null;
       if (!counterDetectorWorker) {
-        const worker = new Worker("counter-worker.js?v=940");
+        focus = window.CounterClusterSettings?.reference(width, height);
+        const worker = new Worker("counter-worker.js?v=944");
         counterDetectorWorker = worker;
         worker.onmessage = ({data}) => {
           if (counterDetectorWorker !== worker) return;
           clearTimeout(counterDetectionTimer);
           counterDetectionBusy = false;
           if (data.error) { failed(); return; }
+          if (data.method === "calibrated-light-material") counterNextFrameAt = performance.now() + Math.max(50, Math.min(150, (data.processingMs || 0) * .25));
           showCounterDetection(data);
         };
         worker.onerror = () => { if (counterDetectorWorker === worker) failed(); };
@@ -789,16 +784,42 @@
       counterDetectionBusy = true;
       counterDetectorWorker.postMessage({
         pixels, width, height,
-        time: performance.now()
-      }, [pixels.buffer]);
+        time: performance.now(),
+        ...window.CounterInstanceSettings?.get(),
+        focus
+      }, focus ? [pixels.buffer, focus.pixels.buffer] : [pixels.buffer]);
       counterDetectionTimer = setTimeout(failed, 25000);
     } catch { failed(); }
   }
 
+  let counterOverlayAnimation = null;
+  let counterOverlayPainted = null;
   function drawCounterOverlay(result) {
+    if (counterOverlayAnimation !== null) cancelAnimationFrame(counterOverlayAnimation);
+    counterOverlayAnimation = null;
+    if (!result?.aligned || result.method !== "calibrated-light-material" || !counterOverlayPainted || counterOverlayPainted.width !== result.width || counterOverlayPainted.height !== result.height) {
+      counterOverlayPainted = result?.aligned ? result : null;
+      paintCounterOverlay(result); return;
+    }
+    const previous = new Map(counterOverlayPainted.components.map(c => [c.label, c]));
+    const started = performance.now();
+    const animate = now => {
+      const progress = Math.min(1, (now - started) / 110);
+      const components = result.components.map(c => {
+        const from = previous.get(c.label);
+        if (!from || Math.hypot(c.centerX-from.centerX,c.centerY-from.centerY) > c.width*1.5) return c;
+        return {...c, centerX:from.centerX+(c.centerX-from.centerX)*progress, centerY:from.centerY+(c.centerY-from.centerY)*progress};
+      });
+      counterOverlayPainted = {...result, components}; paintCounterOverlay(counterOverlayPainted);
+      counterOverlayAnimation = progress < 1 ? requestAnimationFrame(animate) : null;
+    };
+    counterOverlayAnimation = requestAnimationFrame(animate);
+  }
+
+  function paintCounterOverlay(result) {
     const canvas = els.counterCanvas;
     const context = canvas.getContext("2d");
-    if (!result?.aligned || (!result.components.length && !result.candidates.length)) {
+    if (!result?.aligned || (!result.components.length && !result.candidates.length && !result.region)) {
       context.clearRect(0, 0, canvas.width, canvas.height);
       return;
     }
@@ -807,6 +828,15 @@
       canvas.height = result.height;
     }
     context.clearRect(0, 0, canvas.width, canvas.height);
+    if (result.region?.length) {
+      context.beginPath();context.rect(0,0,canvas.width,canvas.height);
+      context.moveTo(result.region[0].x,result.region[0].y);
+      for(const p of result.region.slice(1))context.lineTo(p.x,p.y);
+      context.closePath();context.fillStyle="rgba(0,0,0,.35)";context.fill("evenodd");
+      context.beginPath();context.moveTo(result.region[0].x,result.region[0].y);
+      for(const p of result.region.slice(1))context.lineTo(p.x,p.y);
+      context.closePath();context.strokeStyle="#ffcb4b";context.lineWidth=2;context.stroke();
+    }
     context.fillStyle = "#ffd45c";
     context.strokeStyle = "#132e38";
     context.lineWidth = 2;
@@ -820,6 +850,17 @@
   }
 
   function showCounterDetection(result) {
+    if (result.method === "calibrated-light-material") {
+      els.counterLiveBadge.textContent = result.aligned ? (result.uncertain ? "Nejistý počet" : result.held ? "Paměť kusů" : "V záběru") : "Poloha nejistá";
+      els.counterSweepHint.textContent = `Rozpoznané viditelné kusy: ${result.count}.` + (result.ambiguous.length ? ` Nejisté skupiny: ${result.ambiguous.length}; nejsou započítané.` : " Ověř zelené značky.");
+      if (!result.aligned) els.counterSweepHint.textContent = `Poslední počet: ${result.count}. Poloha kamery je nejistá; vrať se k dílům nebo spusť nové počítání.`;
+      else if (result.held) els.counterSweepHint.textContent = `Počet s pamětí: ${result.count}. Žlutě: ${result.held} dříve potvrzených kusů, které teď ověřuji.` + (result.uncertain ? " Část kusů je déle zakrytá; ověř jejich přítomnost." : "");
+      else if (result.pending) els.counterSweepHint.textContent += " Potvrzuji nové kusy.";
+      if (result.regionClipped) els.counterSweepHint.textContent += " Celá vybraná hromádka není v záběru; počet je neúplný.";
+      if (result.boundaryCount || result.scopeCut) els.counterSweepHint.textContent += " Rámeček protíná kusy; vyber větší oblast.";
+      counterCountUncertain = !result.aligned || !!result.uncertain;
+      drawCounterOverlay(result);counterBaseCount=result.count;updateCounterCount();return;
+    }
     let hint = "Poloha kamery je nejistá. Zpomal nebo vrať kameru trochu zpět.";
     const badge = result.aligned ? "Počítám" : "Zpomal";
     if (els.counterLiveBadge.textContent !== badge) els.counterLiveBadge.textContent = badge;
@@ -833,6 +874,7 @@
     }
     drawCounterOverlay(result);
     if (els.counterSweepHint.textContent !== hint) els.counterSweepHint.textContent = hint;
+    counterCountUncertain = false;
     counterBaseCount = result.count;
     updateCounterCount();
   }
@@ -845,7 +887,9 @@
     context.font = "800 13px system-ui, sans-serif";
     context.textAlign = "center";
     context.textBaseline = "middle";
-    for (const { centerX, centerY, width, height, label } of components) {
+    for (const { centerX, centerY, width, height, label, predicted } of components) {
+      context.strokeStyle = predicted ? "#ffd45c" : "#48f29a";
+      context.setLineDash(predicted ? [5, 4] : []);
       const radiusX = width / 2;
       const radiusY = height / 2;
       context.beginPath();

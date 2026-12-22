@@ -159,7 +159,7 @@
     return textured < .23 * samples;
   }
 
-  function trackFrame(cv, previous, current, region = null) {
+  function trackFrame(cv, previous, current, region = null, maxFeatures = 500) {
     const points = new cv.Mat(), forward = new cv.Mat(), back = new cv.Mat();
     const found = new cv.Mat(), returned = new cv.Mat(), error = new cv.Mat();
     let areaMask, polygon;
@@ -169,9 +169,9 @@
         polygon = cv.matFromArray(region.length, 1, cv.CV_32SC2,
           region.flatMap(point => [Math.round(point.x), Math.round(point.y)]));
         cv.fillConvexPoly(areaMask, polygon, new cv.Scalar(255));
-        cv.goodFeaturesToTrack(previous, points, 500, .012, 5, areaMask);
+        cv.goodFeaturesToTrack(previous, points, maxFeatures, .012, 5, areaMask);
       } else {
-        cv.goodFeaturesToTrack(previous, points, 500, .012, 5);
+        cv.goodFeaturesToTrack(previous, points, maxFeatures, .012, 5);
       }
       if (points.rows < 12) return null;
       cv.calcOpticalFlowPyrLK(previous, current, points, forward, found, error);
@@ -433,6 +433,7 @@
     }
   }
 
+  globalThis.CounterGeometry = {trackFrame, project, invert, multiply};
   globalThis.CounterSweep = CounterSweep;
   if (typeof module === "object" && module.exports) module.exports = { sweepRegion };
 })();

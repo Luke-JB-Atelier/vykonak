@@ -1,7 +1,7 @@
 {
-  "name": "V\u00fdko\u0148\u00e1k",
-  "short_name": "V\u00fdko\u0148\u00e1k",
-  "description": "Offline kalkul\u00e1tor pro rozd\u011blen\u00ed v\u00fdroby do v\u00fdko\u0148\u00e1ku.",
+  "name": "Výkoňák",
+  "short_name": "Výkoňák",
+  "description": "Offline kalkulátor pro rozdělení výroby do výkoňáku.",
   "start_url": "./index.html?v=938",
   "scope": "./",
   "display": "standalone",

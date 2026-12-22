@@ -164,7 +164,9 @@ test('exact optimizer agrees with independent enumeration of small integer alloc
 test('release loads optimizer before app and includes it in the offline cache', () => {
   const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
   const sw=fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8');
-  assert(html.indexOf('allocation-engine.js?v=940')<html.indexOf('app.js?v=940'));
-  assert(html.includes('v9.40'));
-  assert(sw.includes('./allocation-engine.js?v=940'));
+  const release=JSON.parse(fs.readFileSync(path.join(__dirname,'../release.json'),'utf8'));
+  const optimizer=html.indexOf(`allocation-engine.js?v=${release.build}`),app=html.indexOf(`app.js?v=${release.build}`);
+  assert(optimizer>=0&&app>optimizer);
+  assert(html.includes(`v${release.version}`));
+  assert(sw.includes(`./allocation-engine.js?v=${release.build}`));
 });

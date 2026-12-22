@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="cs">
   <head>
     <meta charset="utf-8">
@@ -8,10 +8,11 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Výkoňák">
     <title>Výkoňák</title>
-    <link rel="manifest" href="manifest.webmanifest?v=940">
+    <link rel="manifest" href="manifest.webmanifest?v=944">
     <link rel="icon" href="icon-192.png">
     <link rel="apple-touch-icon" href="icon-192.png">
-    <link rel="stylesheet" href="styles.css?v=940">
+    <link rel="stylesheet" href="styles.css?v=944">
+    <link rel="stylesheet" href="app-updates.css?v=944">
   </head>
   <body>
     <div class="app-shell">
@@ -23,7 +24,7 @@
           <button class="topbar-clear-button" id="resetApp" type="button">Vymazat údaje</button>
         </div>
         <div class="topbar-actions">
-          <span class="app-version">v9.40</span>
+          <span class="app-version">v9.44</span>
           <div class="company-mark" aria-label="SOLEA výrobní družstvo">
             <strong>SOLEA</strong>
             <span>výrobní družstvo</span>
@@ -600,8 +601,13 @@
       </section>
     </div>
 
-    <script src="allocation-engine.js?v=940" defer></script>
-    <script src="app.js?v=940" defer></script>
+    <script src="allocation-engine.js?v=944" defer></script>
+    <script src="counter-cluster.js?v=944" defer></script>
+    <script src="counter-instances.js?v=944" defer></script>
+    <script src="app.js?v=944" defer></script>
+    <script src="counter-instances-ui.js?v=944" defer></script>
+    <script src="counter-cluster-ui.js?v=944" defer></script>
+    <script src="app-updates.js?v=944" defer></script>
   </body>
 </html>
 

@@ -1,0 +1,1 @@
+.app-update-notice{position:fixed;inset:auto 12px 12px;z-index:100;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;background:#233b3d;color:#fff;border-radius:8px;box-shadow:0 2px 8px #0005}.app-update-notice[hidden]{display:none}.app-update-notice span{font-size:14px;line-height:1.4}.app-update-notice button{flex-shrink:0}

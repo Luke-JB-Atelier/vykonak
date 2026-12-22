@@ -46,6 +46,7 @@ test('chooses the exact camera when two webcams have the same name and remembers
     await page.goto(process.env.COUNTER_BASE_URL);
     await open();
     await waitForCamera('face');
+    await page.waitForFunction(()=>document.querySelector('#counterCamera option').textContent==='Automaticky – Logitech C922 (1)');
     assert.deepEqual(await page.locator('#counterCamera option').allTextContents(),[
       'Automaticky – Logitech C922 (1)','Logitech C922 (1)','Logitech C922 (2)'
     ]);
