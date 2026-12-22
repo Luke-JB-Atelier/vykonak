@@ -22,7 +22,7 @@ def prepare(build,restore=None,output=None,rollback=None):
  else:
   payload={p.relative_to(ROOT).as_posix():p.read_bytes() for p in ROOT.iterdir() if p.is_file() and p.suffix in EXTENSIONS and p.name!='sw.js'}
   for p in (ROOT/'vendor').rglob('*'):
-   if p.is_file():payload[p.relative_to(ROOT).as_posix()]=p.read_bytes()
+   if p.is_file() and not any(part.startswith('.') for part in p.relative_to(ROOT).parts):payload[p.relative_to(ROOT).as_posix()]=p.read_bytes()
  payload['app-updates.js']=(ROOT/'app-updates.js').read_bytes()
  payload['app-updates.css']=(ROOT/'app-updates.css').read_bytes()
  app=payload['app.js'].decode('utf-8-sig').replace('\r\n','\n')
@@ -54,7 +54,7 @@ def prepare(build,restore=None,output=None,rollback=None):
   if p.suffix in {'.js','.css','.webmanifest'}:assets.append(f'./{p.name}?v={build}')
   elif p.suffix in {'.png','.svg','.ico'} or p.name=='release.json':assets.append('./'+p.name)
  for p in sorted((target/'vendor').rglob('*')):
-  if p.is_file():assets.append('./'+p.relative_to(target).as_posix())
+  if p.is_file() and p.suffix in EXTENSIONS and not any(part.startswith('.') for part in p.relative_to(target).parts):assets.append('./'+p.relative_to(target).as_posix())
  template=(ROOT/'scripts/sw-template.js').read_text(encoding='utf-8-sig')
  (target/'sw.js').write_text(template.replace('__BUILD__',str(build)).replace('__ASSETS__',json.dumps(assets,indent=2)),encoding='utf-8')
  return {'output':str(target),'release':metadata,'assets':len(assets)}

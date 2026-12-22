@@ -769,7 +769,7 @@
       let focus = null;
       if (!counterDetectorWorker) {
         focus = window.CounterClusterSettings?.reference(width, height);
-        const worker = new Worker("counter-worker.js?v=944");
+        const worker = new Worker("counter-worker.js?v=945");
         counterDetectorWorker = worker;
         worker.onmessage = ({data}) => {
           if (counterDetectorWorker !== worker) return;

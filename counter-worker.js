@@ -2,7 +2,7 @@
 let sweepReady;
 function loadSweep() {
   if (!sweepReady) {
-    importScripts("counter-cluster.js?v=944", "counter-sweep.js?v=944", "counter-instances.js?v=944", "counter-presence.js?v=944", "counter-instance-session.js?v=944", "vendor/opencv-4.13.0.js");
+    importScripts("counter-cluster.js?v=945", "counter-sweep.js?v=945", "counter-instances.js?v=945", "counter-presence.js?v=945", "counter-instance-session.js?v=945", "vendor/opencv-4.13.0.js");
     sweepReady = new Promise((resolve, reject) => {
       // OpenCV's module is thenable; wrap it rather than resolving it directly.
       const initialize = cv => resolve({counter:new self.CounterSweep(cv),instances:new self.CounterInstanceSession(cv),cv});

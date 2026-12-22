@@ -1,39 +1,37 @@
 /* Generated release shell. Cached assets belong to one coherent application build. */
-const BUILD = 944;
+const BUILD = 945;
 const CACHE_PREFIX = 'vykonak-kalkulator-';
 const CACHE_NAME = `${CACHE_PREFIX}v${BUILD}`;
 const ASSETS = [
   "./",
   "./index.html",
   "./index.html?v=938",
-  "./index.html?v=944",
-  "./allocation-engine.js?v=944",
-  "./app-updates.js?v=944",
-  "./app-updates.css?v=944",
-  "./app.js?v=944",
-  "./counter-cluster-ui.js?v=944",
-  "./counter-cluster.js?v=944",
-  "./counter-engine.js?v=944",
-  "./counter-instance-session.js?v=944",
-  "./counter-instances-ui.js?v=944",
-  "./counter-instances.js?v=944",
-  "./counter-presence.js?v=944",
-  "./counter-sweep.js?v=944",
-  "./counter-worker.js?v=944",
+  "./index.html?v=945",
+  "./allocation-engine.js?v=945",
+  "./app-updates.css?v=945",
+  "./app-updates.js?v=945",
+  "./app.js?v=945",
+  "./counter-cluster-ui.js?v=945",
+  "./counter-cluster.js?v=945",
+  "./counter-engine.js?v=945",
+  "./counter-instance-session.js?v=945",
+  "./counter-instances-ui.js?v=945",
+  "./counter-instances.js?v=945",
+  "./counter-presence.js?v=945",
+  "./counter-sweep.js?v=945",
+  "./counter-worker.js?v=945",
   "./icon-192.png",
   "./icon-512.png",
   "./icon.svg",
-  "./manifest.webmanifest?v=944",
+  "./manifest.webmanifest?v=945",
   "./release.json",
   "./solea-heart-blue.png",
   "./solea-heart.svg",
-  "./styles-base.css?v=944",
-  "./styles-v912-base.css?v=944",
-  "./styles.css?v=944",
-  "./visual-polish.css?v=944",
-  "./vendor/.gitattributes",
-  "./vendor/opencv-4.13.0.js",
-  "./vendor/OPENCV-LICENSE.txt"
+  "./styles-base.css?v=945",
+  "./styles-v912-base.css?v=945",
+  "./styles.css?v=945",
+  "./visual-polish.css?v=945",
+  "./vendor/opencv-4.13.0.js"
 ];
 const scopeURL = new URL('./', self.location.href);
 self.addEventListener('install', event => {

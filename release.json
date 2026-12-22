@@ -1,6 +1,6 @@
 {
-  "version": "9.44",
-  "build": 944,
+  "version": "9.45",
+  "build": 945,
   "restoredFrom": null,
   "rollbackRef": "rollback/v9.40-before-camera-20261222"
 }
