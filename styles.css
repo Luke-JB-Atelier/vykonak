@@ -453,7 +453,7 @@ select {
   font-size: 1.55rem;
   font-weight: 900;
   line-height: 1;
-  touch-action: none;
+  touch-action: auto;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -471,9 +471,19 @@ select {
   font: inherit;
 }
 
-.product-card .box-transfer-handle:active {
+.product-card .box-transfer-handle.box-transfer-holding {
+  background: linear-gradient(#1675ec, #1675ec) left bottom / 100% 0 no-repeat #084d66;
+  animation: box-hold-fill var(--hold-duration) linear forwards;
+}
+
+@keyframes box-hold-fill {
+  to { background-size: 100% 100%; }
+}
+
+.product-card.box-transfer-active .box-transfer-handle {
   cursor: grabbing;
-  background: #084d66;
+  background: #1468d7;
+  box-shadow: 0 0 0 3px #8fd4ff;
 }
 
 .product-card .box-transfer-handle:disabled {

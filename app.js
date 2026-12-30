@@ -190,6 +190,7 @@
   let calculatorJustEvaluated = false;
   let lastCalculationSignature = "";
   let calculationVariant = 0;
+  let cancelBoxTransfer = null;
   let plannerBoxSize = 168;
   let plannerVariant = 0;
   let productionPlanVariants = [];
@@ -769,7 +770,7 @@
       let focus = null;
       if (!counterDetectorWorker) {
         focus = window.CounterClusterSettings?.reference(width, height);
-        const worker = new Worker("counter-worker.js?v=946");
+        const worker = new Worker("counter-worker.js?v=947");
         counterDetectorWorker = worker;
         worker.onmessage = ({data}) => {
           if (counterDetectorWorker !== worker) return;
@@ -1136,6 +1137,7 @@
   }
 
   function renderProducts() {
+    cancelBoxTransfer?.();
     els.productRows.replaceChildren();
     state.products.forEach((product) => {
       fillProductInfoPieces(product);
@@ -1223,6 +1225,8 @@
   }
 
   function enableBoxTransfer(handle, sourceProduct) {
+    const holdMs = 700;
+    let holdTimer, startX, startY;
     let activePointer = null;
     let transferActive = false;
     let ghost = null;
@@ -1237,7 +1241,11 @@
     };
 
     const finish = (event, shouldTransfer) => {
-      if (event.pointerId !== activePointer) return;
+      if (activePointer === null || event.pointerId !== activePointer) return;
+      clearTimeout(holdTimer);
+      handle.classList.remove("box-transfer-holding");
+      window.removeEventListener("blur", cancel);
+      cancelBoxTransfer = null;
       const dropCard = shouldTransfer && document.elementFromPoint(event.clientX, event.clientY)?.closest(".product-card");
       const targetProduct = transferActive && targetCard && dropCard === targetCard
         ? state.products.find((item) => item.id === targetCard.dataset.productId)
@@ -1252,25 +1260,44 @@
       if (targetProduct) transferOneBox(sourceProduct, targetProduct, boxSize);
     };
 
+    const cancel = () => finish({ pointerId: activePointer }, false);
+    // Let the browser scroll from the handle until the hold has completed.
+    handle.addEventListener("touchmove", (event) => {
+      if (transferActive && event.cancelable) event.preventDefault();
+    }, { passive: false });
+
     handle.addEventListener("pointerdown", (event) => {
-      if (transferActive) return;
+      if (cancelBoxTransfer || !event.isPrimary) return;
       if (event.button !== undefined && event.button !== 0) return;
       if (numberOrZero(sourceProduct.pieces) < boxSize) return;
-      event.preventDefault();
       activePointer = event.pointerId;
-      transferActive = true;
+      startX = event.clientX;
+      startY = event.clientY;
       handle.setPointerCapture?.(event.pointerId);
-      handle.closest(".product-card")?.classList.add("box-transfer-active");
-      ghost = document.createElement("div");
-      ghost.className = "box-transfer-ghost";
-      ghost.textContent = `${boxSize} ks`;
-      document.body.append(ghost);
-      positionTransferGhost(ghost, event.clientX, event.clientY);
-      navigator.vibrate?.(35);
+      cancelBoxTransfer = cancel;
+      window.addEventListener("blur", cancel);
+      handle.style.setProperty("--hold-duration", `${holdMs}ms`);
+      handle.classList.add("box-transfer-holding");
+      holdTimer = setTimeout(() => {
+        if (!handle.isConnected || handle.disabled) return cancel();
+        transferActive = true;
+        handle.classList.remove("box-transfer-holding");
+        handle.closest(".product-card")?.classList.add("box-transfer-active");
+        ghost = document.createElement("div");
+        ghost.className = "box-transfer-ghost";
+        ghost.textContent = `${boxSize} ks`;
+        document.body.append(ghost);
+        positionTransferGhost(ghost, startX, startY);
+        navigator.vibrate?.(35);
+      }, holdMs);
     });
 
     handle.addEventListener("pointermove", (event) => {
-      if (!transferActive || event.pointerId !== activePointer) return;
+      if (event.pointerId !== activePointer) return;
+      if (!transferActive) {
+        if (Math.hypot(event.clientX - startX, event.clientY - startY) > 10) cancel();
+        return;
+      }
       event.preventDefault();
       positionTransferGhost(ghost, event.clientX, event.clientY);
       clearTarget();
@@ -1296,7 +1323,7 @@
     const available = numberOrZero(product.pieces) >= boxSize;
     handle.disabled = !available;
     handle.title = available
-      ? `Přetáhni jednu bednu (${boxSize} ks) do jiné výroby a potvrď přesun`
+      ? `Podrž šipky 0,7 s, přetáhni bednu (${boxSize} ks) do jiné výroby a potvrď přesun`
       : `K přesunu je potřeba alespoň ${boxSize} ks`;
     handle.setAttribute("aria-label", handle.title);
   }
@@ -1815,17 +1842,21 @@
     const variants = [];
     const seen = new Set();
     const first = stock.find(item => item.remainder > 0)?.name;
-    const last = recommended.find(item => {
-      const inherited = stock.find(row => row.name === item.name).remainder;
-      return (item.pieces + inherited) % boxSize !== 0;
-    })?.name;
+    const tail = recommended[recommended.length - 1];
+    const inherited = stock.find(row => row.name === tail.name).remainder;
+    const loose = (tail.pieces + inherited) % boxSize;
     permute(recommended).forEach((items) => {
       if (first && items[0].name !== first) return;
-      if (last && items[items.length - 1].name !== last) return;
-      // A variant changes only the production order. The amount always stays
-      // attached to its L/C/R product so the stock-balancing recommendation
-      // cannot change merely because another order was selected.
+      // Keep completed boxes with their product. Only the closing partial moves.
       const variant = items.map((item) => ({ ...item }));
+      const last = variant[variant.length - 1];
+      if (loose && last.name !== tail.name) {
+        const previous = variant.find(item => item.name === tail.name);
+        // A partially filled inherited box cannot move to another product.
+        if (previous.pieces <= loose) return;
+        previous.pieces -= loose;
+        last.pieces += loose;
+      }
       const signature = variant.map((item) => `${item.name}:${item.pieces}`).join("|");
       if (seen.has(signature)) return;
       seen.add(signature);

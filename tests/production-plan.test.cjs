@@ -9,6 +9,14 @@ const code = functions.map(name => {
   return src.slice(start,src.indexOf('\n  }',start)+4);
 }).join('\n');
 const plan = new Function(code+'\nreturn buildProductionPlanVariants;')();
+test('735 pieces, 53 inherited on R: either C or L can be in the middle', () => {
+  const stock = ['L','C','R'].map(name => ({name, boxes:0, remainder:name==='R'?53:0}));
+  const variants = plan(735,stock,168);
+  assert.deepEqual(variants.map(rows=>rows.map(row=>[row.name,row.pieces])), [
+    [['R',283],['L',168],['C',284]],
+    [['R',283],['C',168],['L',284]]
+  ]);
+});
 for (const size of [168,180]) {
   test('Carry-in first, unfinished last, every variant, box '+size, () => {
     for (const inherited of [[40,0,0],[0,0,40],[0,0,0],[0,60,30],[1,2,3]]) {
