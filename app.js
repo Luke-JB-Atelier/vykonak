@@ -769,7 +769,7 @@
       let focus = null;
       if (!counterDetectorWorker) {
         focus = window.CounterClusterSettings?.reference(width, height);
-        const worker = new Worker("counter-worker.js?v=945");
+        const worker = new Worker("counter-worker.js?v=946");
         counterDetectorWorker = worker;
         worker.onmessage = ({data}) => {
           if (counterDetectorWorker !== worker) return;
@@ -1237,7 +1237,9 @@
     };
 
     const finish = (event, shouldTransfer) => {
-      const targetProduct = transferActive && shouldTransfer && targetCard
+      if (event.pointerId !== activePointer) return;
+      const dropCard = shouldTransfer && document.elementFromPoint(event.clientX, event.clientY)?.closest(".product-card");
+      const targetProduct = transferActive && targetCard && dropCard === targetCard
         ? state.products.find((item) => item.id === targetCard.dataset.productId)
         : null;
       clearTarget();
@@ -1251,6 +1253,7 @@
     };
 
     handle.addEventListener("pointerdown", (event) => {
+      if (transferActive) return;
       if (event.button !== undefined && event.button !== 0) return;
       if (numberOrZero(sourceProduct.pieces) < boxSize) return;
       event.preventDefault();
@@ -1293,7 +1296,7 @@
     const available = numberOrZero(product.pieces) >= boxSize;
     handle.disabled = !available;
     handle.title = available
-      ? `Přetáhni jednu bednu (${boxSize} ks) do jiné výroby`
+      ? `Přetáhni jednu bednu (${boxSize} ks) do jiné výroby a potvrď přesun`
       : `K přesunu je potřeba alespoň ${boxSize} ks`;
     handle.setAttribute("aria-label", handle.title);
   }
@@ -1306,9 +1309,18 @@
 
   function transferOneBox(sourceProduct, targetProduct, boxSize) {
     if (!targetProduct || targetProduct.id === sourceProduct.id) return;
-    if (numberOrZero(sourceProduct.pieces) < boxSize) return;
-    sourceProduct.pieces = numberOrZero(sourceProduct.pieces) - boxSize;
-    targetProduct.pieces = numberOrZero(targetProduct.pieces) + boxSize;
+    const from = numberOrZero(sourceProduct.pieces);
+    const to = numberOrZero(targetProduct.pieces);
+    if (from < boxSize) return;
+    const label = product => product.name?.trim() || `Výroba ${state.products.indexOf(product) + 1}`;
+    if (!confirm([
+      `Přesunout jednu bednu (${boxSize} ks)?`,
+      "",
+      `Odkud: ${label(sourceProduct)} · ${from} → ${from - boxSize} ks`,
+      `Kam: ${label(targetProduct)} · ${to} → ${to + boxSize} ks`
+    ].join("\n"))) return;
+    sourceProduct.pieces = from - boxSize;
+    targetProduct.pieces = to + boxSize;
     delete state.settings.boxCompletion;
     fillProductInfoPieces(sourceProduct);
     fillProductInfoPieces(targetProduct);
@@ -1802,7 +1814,14 @@
 
     const variants = [];
     const seen = new Set();
+    const first = stock.find(item => item.remainder > 0)?.name;
+    const last = recommended.find(item => {
+      const inherited = stock.find(row => row.name === item.name).remainder;
+      return (item.pieces + inherited) % boxSize !== 0;
+    })?.name;
     permute(recommended).forEach((items) => {
+      if (first && items[0].name !== first) return;
+      if (last && items[items.length - 1].name !== last) return;
       // A variant changes only the production order. The amount always stays
       // attached to its L/C/R product so the stock-balancing recommendation
       // cannot change merely because another order was selected.
@@ -1845,25 +1864,30 @@
         totalPieces: item.boxes * boxSize + item.remainder
       }))
       .sort((a, b) => a.totalPieces - b.totalPieces || a.index - b.index);
-    const allocation = allocateProductionByStock(capacity, rankedStock, boxSize);
-
-    // Keep a partly filled box first. Otherwise start with the product that
-    // currently has the lowest stock. Remaining variants only change order.
-    const starter = stock.find((item) => item.remainder > 0)?.name || rankedStock[0]?.name;
-    const orderedNames = [starter, ...rankedStock.map((item) => item.name)]
-      .filter((name, index, names) => name && names.indexOf(name) === index);
+    // Finish inherited boxes in input order before allocating any new boxes.
+    const allocation = new Map(stock.map(item => [item.name, 0]));
+    let remaining = capacity;
+    const starters = stock.filter(item => item.remainder > 0);
+    for (const item of starters) {
+      const fill = Math.min(remaining, boxSize - item.remainder);
+      allocation.set(item.name, fill);
+      remaining -= fill;
+      if (!remaining) break;
+    }
+    const orderedNames = [...new Set([...starters, ...rankedStock].map(item => item.name))];
+    if (remaining > 0) {
+      const adjusted = rankedStock.map(item => ({
+        ...item, totalPieces: item.totalPieces + allocation.get(item.name)
+      }));
+      const last = allocateProductionByStock(remaining, adjusted, boxSize, allocation);
+      if (last) orderedNames.push(...orderedNames.splice(orderedNames.indexOf(last), 1));
+    }
     return orderedNames
-      .map((name) => ({ name, pieces: allocation.get(name) || 0 }))
-      .filter((item) => item.pieces > 0);
+      .map(name => ({ name, pieces: allocation.get(name) }))
+      .filter(item => item.pieces > 0);
   }
 
-  function allocateProductionByStock(capacity, rankedStock, boxSize) {
-    const allocation = new Map(rankedStock.map((item) => [item.name, 0]));
-    if (rankedStock.length === 1) {
-      allocation.set(rankedStock[0].name, capacity);
-      return allocation;
-    }
-
+  function allocateProductionByStock(capacity, rankedStock, boxSize, allocation) {
     // Every selected product gets a base weight of one box. A product then
     // gains another box of weight for every box-equivalent it trails the
     // highest current stock. This keeps all products in the plan while giving
@@ -1895,16 +1919,20 @@
         boxesLeft -= 1;
       });
 
-    weighted.forEach((item) => allocation.set(item.name, item.boxes * boxSize));
+    weighted.forEach(item => allocation.set(item.name, allocation.get(item.name) + item.boxes * boxSize));
     if (loosePieces > 0) {
-      const partialTarget = weighted
-        .slice()
+      // A fresh product can carry the final partial without reopening the starter.
+      const fresh = weighted.filter(item => !item.remainder);
+      const firstIndex = Math.min(...weighted.map(row => row.index));
+      const candidates = fresh.length ? fresh : weighted.filter(item => weighted.length === 1 || item.index !== firstIndex);
+      const partialTarget = candidates
         .sort((a, b) => (allocation.get(a.name) / a.weight) - (allocation.get(b.name) / b.weight)
           || b.weight - a.weight
-          || a.index - b.index)[0];
+          || b.index - a.index)[0];
       allocation.set(partialTarget.name, allocation.get(partialTarget.name) + loosePieces);
+      return partialTarget.name;
     }
-    return allocation;
+    return null;
   }
 
   function renderProductionPlanPreview(capacity, stock) {
